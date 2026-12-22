@@ -33,7 +33,7 @@ def plot_comparison(index, times, article, fitted, *, validation=False):
     axes[1].ticklabel_format(useOffset=False, axis="y")
     handles = [
         Line2D([], [], color="black", linestyle="--", label="Параметры статьи"),
-        Line2D([], [], color="black", label="Подбор 10+5"),
+        Line2D([], [], color="black", label="Подбор 24+24"),
         Line2D([], [], color="black", marker="o", linestyle="", label="Измерения"),
         Line2D([], [], color="black", marker="D", linestyle="", label="Доли из табл. 2 × сумма"),
     ]

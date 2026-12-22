@@ -1,4 +1,4 @@
-"""Версия 1 дипломного проекта: модель 10+5, прежняя целевая функция."""
+"""Модель 24+24 с той же целевой функцией."""
 
 import argparse
 import matplotlib
@@ -7,7 +7,7 @@ import numpy as np
 import data
 from fitting import FULL, fit_model
 from model import solve
-from reporting import (LABEL, REFERENCE, FULL_RESULTS, load_reference, metric_rows,
+from reporting import (LABEL, REFERENCE, FULL_RESULTS, load_reference, save_reference, metric_rows,
                        print_summary, fit_tables, error_tables, save_report)
 
 
@@ -18,13 +18,14 @@ def run(refit=True, show=True):
     from plotting import plot_comparison
 
     if refit:
-        print("Выполняем анализ чувствительности и подбор 10+5 с параметров статьи.")
+        print("Подбираем все 24 поправки ln k и 24 энергии с параметров статьи.")
         fitted = fit_model(FULL)
-        source = "Новый расчёт: анализ чувствительности, генетический алгоритм и уточнение МНК."
+        save_reference(REFERENCE / "final", fitted)
+        source = "Новый расчёт: генетический алгоритм и уточнение МНК для всех 24 направлений."
     else:
-        print("Используем сохранённый набор параметров 10+5.")
+        print("Используем сохранённый набор параметров 24+24.")
         fitted = load_reference(REFERENCE / "final")
-        source = "Повторное построение по сохранённому набору 10+5."
+        source = "Повторное построение по сохранённому набору 24+24."
 
     folder = FULL_RESULTS
     graph_folder = folder / "Графики"
@@ -45,10 +46,10 @@ def run(refit=True, show=True):
         if not show:
             plt.close(figure)
 
-    text = (source + " Подбор по всем четырём температурам. Прежняя функция ошибки: "
+    text = (source + " Подбор по всем четырём температурам. Функция ошибки: "
             "суммарная концентрация изомеров и их состав; MSE в таблицах без штрафа. "
             "E выражена в ккал/моль. В графиках водород показан от 0,5 до 1,0, как в статье.")
-    save_report(folder, "Подбор 10+5 — основной расчёт", text,
+    save_report(folder, "Подбор 24+24 — основной расчёт", text,
                 error_tables(rows) + fit_tables(params, rates, energies, meta), graph_names)
     print(f"Обновлены графики и таблицы: {folder}")
     print(f"Общий отчёт: {folder / 'Отчет.html'}")

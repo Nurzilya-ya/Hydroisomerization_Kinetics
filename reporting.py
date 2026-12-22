@@ -16,7 +16,7 @@ REFERENCE = ROOT / "reference"
 RESULTS = ROOT / "results"
 FULL_RESULTS = RESULTS / "Основной_расчет"
 VALIDATION_RESULTS = RESULTS / "Проверка_температур"
-LABEL = "10A_5E"
+LABEL = "24A_24E"
 
 
 def read_rows(path):
@@ -35,6 +35,24 @@ def load_reference(folder):
     meta = (float(row["ga_penalized_mse"]), float(row["final_penalized_mse"]),
             int(row["least_squares_status"]))
     return params, rates, energies, meta
+
+
+def save_reference(folder, fitted):
+    """Сохраняем параметры и диагностику завершённого подбора для --saved."""
+    params, rates, energies, meta = fitted
+    energy, ln_a = params
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "parameters.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["model", "stage", "E_kcal_mol", "ln_A", "A"])
+        for name, e, log_a in zip(data.NAMES, energy, ln_a):
+            writer.writerow([LABEL, name, e, log_a, np.exp(log_a)])
+    with (folder / "stages.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["model", "rate_stages", "energy_stages", "ga_penalized_mse",
+                         "final_penalized_mse", "least_squares_status"])
+        writer.writerow([LABEL, ",".join(data.NAMES[i] for i in rates),
+                         ",".join(data.NAMES[i] for i in energies), *meta])
 
 
 def fmt(value):
@@ -81,7 +99,7 @@ def summary_rows(rows):
     return summary
 
 
-ERROR_HEADER = ["Температура, °C", "MSE статьи", "MSE модели 10+5", "Уменьшение ошибки, %"]
+ERROR_HEADER = ["Температура, °C", "MSE статьи", "MSE модели 24+24", "Уменьшение ошибки, %"]
 
 
 def error_tables(rows):
@@ -89,7 +107,7 @@ def error_tables(rows):
     for row in rows:
         label, t, mse, mono_rmse, multi_rmse, *other = row
         raw = other[6:]
-        detailed.append(["Статья" if label == "article" else "10+5", t, mse,
+        detailed.append(["Статья" if label == "article" else "24+24", t, mse,
                          raw[0], mono_rmse, multi_rmse, raw[1], raw[2], raw[3], raw[4]])
     return [
         ("Ошибки_по_температурам", "Общие ошибки MSE", ERROR_HEADER, summary_rows(rows)),
@@ -106,9 +124,9 @@ def fit_tables(params, rates, energies, meta):
         comparison.append([name, data.E[i], energy[i], energy[i] - data.E[i],
                            data.LN_A[i], ln_a[i], ln_a[i] - data.LN_A[i],
                            np.exp(data.LN_A[i]), np.exp(ln_a[i])])
-    energy_ranks = {int(index): rank for rank, index in enumerate(energies, 1)}
-    selected = [[rank, data.NAMES[i], "Прямая" if not data.NAMES[i].startswith("-") else "Обратная",
-                 energy_ranks.get(i, "—")] for rank, i in enumerate(rates, 1)]
+    selected = [[data.NAMES[i], "Прямая" if not data.NAMES[i].startswith("-") else "Обратная",
+                 "Да" if i in rates else "Нет", "Да" if i in energies else "Нет"]
+                for i in range(len(data.NAMES))]
 
     kelvin = data.T_C[:, None] + 273.15
     k_article = np.exp(data.LN_A - data.E / (data.R * kelvin))
@@ -118,8 +136,8 @@ def fit_tables(params, rates, energies, meta):
                  for i, stage in enumerate(data.NAMES)]
 
     return [
-        ("Выбранные_стадии", "Отбор по чувствительности",
-         ["Порядок отбора ln k", "Стадия", "Направление", "Порядок отбора E"], selected),
+        ("Выбранные_стадии", "Параметры, участвующие в подборе",
+         ["Стадия", "Направление", "Подбирается ln k", "Подбирается E"], selected),
         ("Сравнение_A_и_E", "Параметры статьи и подобранной модели",
          ["Стадия", "E статьи", "E модели", "Изменение E", "ln A статьи", "ln A модели",
           "Изменение ln A", "A статьи", "A модели"], comparison),
@@ -173,6 +191,6 @@ tbody tr:nth-child(even){{background:#f8fafc}} a{{color:#1459a4}}
 
 
 def print_summary(rows):
-    print("\nТемпература, °C | MSE статьи | MSE модели 10+5")
+    print("\nТемпература, °C | MSE статьи | MSE модели 24+24")
     for t, article, fitted, _ in summary_rows(rows):
         print(f"{str(t):>13} | {article:10.6f} | {fitted:14.6f}")

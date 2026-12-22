@@ -1,4 +1,4 @@
-"""Проверка 10+5 на исключённых температурах, отдельно от основного расчёта."""
+"""Проверка 24+24 на исключённых температурах, отдельно от основного расчёта."""
 
 import argparse
 import matplotlib
@@ -7,7 +7,7 @@ import numpy as np
 import data
 from fitting import fit_model
 from model import solve
-from reporting import (LABEL, REFERENCE, VALIDATION_RESULTS, load_reference, metric_rows,
+from reporting import (LABEL, REFERENCE, VALIDATION_RESULTS, load_reference, save_reference, metric_rows,
                        print_summary, fit_tables, error_tables, save_report)
 
 
@@ -30,6 +30,7 @@ def run(temperatures, refit=True, show=False):
         print(f"\nОбучающие температуры: {data.T_C[train]}; проверочная: {temperature}")
         if refit:
             fitted = fit_model(train)
+            save_reference(REFERENCE / "validation" / str(temperature), fitted)
             source = "Новый независимый подбор."
         else:
             fitted = load_reference(REFERENCE / "validation" / str(temperature))
