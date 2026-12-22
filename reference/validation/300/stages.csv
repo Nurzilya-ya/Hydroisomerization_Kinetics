@@ -1,0 +1,2 @@
+﻿model,rate_stages,energy_stages,ga_penalized_mse,final_penalized_mse,least_squares_status
+10A_5E,"10,1,3,-13,14,12,7,5,11,4","10,1,14,3,-13",0.03666923240810339,0.01904235427257281,0
