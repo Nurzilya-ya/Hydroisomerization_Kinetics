@@ -1,18 +1,17 @@
-"""Целевая функция кинетической модели."""
+"""Ошибки шести концентраций с нормировкой по максимуму и двойным весом изомеров."""
 import numpy as np
 
 import data
 
-GROUPS = ("n-C16", "total iso-C16", "H2", "gas", "liquid", "mono contrast")
+GROUPS = ("n-C16", "mono iso-C16", "multi iso-C16", "H2", "gas", "liquid")
+WEIGHTS = np.array([1., 2., 2., 1., 1., 1.])
 
 
-def residual(prediction, mask):
-    """Пять ошибок концентраций и дополнительная ошибка состава изомеров."""
-    total = prediction[..., 1] + prediction[..., 2]
-    measured = data.EX[mask]
-    groups = np.stack((prediction[..., 0], total, prediction[..., 3],
-                       prediction[..., 4], prediction[..., 5]), axis=-1)
-    direct = (groups - measured) / np.maximum(measured, 0.003)
-    contrast = prediction[..., 1] - total * data.D_PCT[mask] / 100
-    composition = contrast / np.maximum(measured[..., 1], 0.003)
-    return np.concatenate((direct, composition[..., None]), axis=-1)
+def normalization_scale(mask):
+    """Максимальные концентрации каждого вещества по указанным температурам."""
+    return np.maximum(np.max(data.EXP6[mask], axis=(0, 1)), 0.003)
+
+
+def residual(prediction, mask, scale):
+    """Нормированные невязки; sqrt(2) удваивает квадрат ошибки изомеров."""
+    return (prediction - data.EXP6[mask]) / scale * np.sqrt(WEIGHTS)

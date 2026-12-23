@@ -8,15 +8,15 @@ from pathlib import Path
 import numpy as np
 
 import data
-from fitting import predict
-from objective import residual
+from fitting import FULL, predict
+from objective import normalization_scale, residual
 
 ROOT = Path(__file__).resolve().parent
 REFERENCE = ROOT / "reference"
 RESULTS = ROOT / "results"
 FULL_RESULTS = RESULTS / "Основной_расчет"
 VALIDATION_RESULTS = RESULTS / "Проверка_температур"
-LABEL = "24A_24E"
+LABEL = "24A_24E_peak2"
 
 
 def read_rows(path):
@@ -75,7 +75,8 @@ def metric_rows(label, params, mask):
     points = data.EX[mask]
     groups = values[..., [0, 1, 3, 4, 5]].copy()
     groups[..., 1] += values[..., 2]
-    errors = residual(values, mask)
+    # Для сравнимых ошибок после подбора используем общую шкалу всех температур.
+    errors = residual(values, mask, normalization_scale(FULL))
     result = []
     for i, t in enumerate(data.T_C[mask]):
         components = np.mean(errors[i] ** 2, axis=0)
@@ -99,7 +100,7 @@ def summary_rows(rows):
     return summary
 
 
-ERROR_HEADER = ["Температура, °C", "MSE статьи", "MSE модели 24+24", "Уменьшение ошибки, %"]
+ERROR_HEADER = ["Температура, °C", "MSE статьи", "MSE модели 24+24 (вес 2)", "Уменьшение ошибки, %"]
 
 
 def error_tables(rows):
@@ -107,10 +108,10 @@ def error_tables(rows):
     for row in rows:
         label, t, mse, mono_rmse, multi_rmse, *other = row
         raw = other[6:]
-        detailed.append(["Статья" if label == "article" else "24+24", t, mse,
+        detailed.append(["Статья" if label == "article" else "24+24 (вес 2)", t, mse,
                          raw[0], mono_rmse, multi_rmse, raw[1], raw[2], raw[3], raw[4]])
     return [
-        ("Ошибки_по_температурам", "Общие ошибки MSE", ERROR_HEADER, summary_rows(rows)),
+        ("Ошибки_по_температурам", "Общие ошибки MSE (нормировка по максимуму, вес изомеров 2)", ERROR_HEADER, summary_rows(rows)),
         ("Ошибки_по_веществам", "RMSE отдельных концентраций",
          ["Модель", "Температура, °C", "MSE", "н-C16", "Моноизомеры", "Мультиизомеры",
           "Сумма изомеров", "Водород", "Газ", "Жидкость"], detailed),
@@ -191,6 +192,6 @@ tbody tr:nth-child(even){{background:#f8fafc}} a{{color:#1459a4}}
 
 
 def print_summary(rows):
-    print("\nТемпература, °C | MSE статьи | MSE модели 24+24")
+    print("\nТемпература, °C | MSE статьи | MSE модели 24+24 (вес 2)")
     for t, article, fitted, _ in summary_rows(rows):
         print(f"{str(t):>13} | {article:10.6f} | {fitted:14.6f}")

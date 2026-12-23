@@ -6,17 +6,18 @@ from scipy.optimize import least_squares
 import data
 from genetic import genetic_search
 from model import parameters, solve
-from objective import GROUPS, residual
+from objective import GROUPS, normalization_scale, residual
 
 ALL_STAGES = np.arange(len(data.NAMES))
 FULL = np.ones(len(data.T_C), dtype=bool)
 RATE_WIDTH = np.log(10.0)
-ENERGY_WIDTH = 8.0
+ENERGY_WIDTH = 15.0
+ENERGY_PENALTY_WIDTH = 8.0
 REGULARIZATION = 0.003
 SEEDS = (42, 43)
 GENERATIONS = 10
 POPULATION = 8
-LOCAL_LIMIT = 25
+LOCAL_LIMIT = 30
 
 
 def predict(energy, ln_a, mask):
@@ -26,9 +27,11 @@ def predict(energy, ln_a, mask):
 
 def fit_model(train):
     """Подбираем параметры только по температурам, включённым в train."""
+    scale = normalization_scale(train)
+
     def evaluate(changes, rates, energies):
         energy, ln_a = parameters(changes, rates, energies)
-        return residual(predict(energy, ln_a, train), train)
+        return residual(predict(energy, ln_a, train), train, scale)
 
     rates = ALL_STAGES
     energies = ALL_STAGES
@@ -38,6 +41,8 @@ def fit_model(train):
     lower = np.r_[np.full(len(rates), -RATE_WIDTH),
                   np.maximum(-ENERGY_WIDTH, -data.E[energies])]
     upper = np.r_[np.full(len(rates), RATE_WIDTH), np.full(len(energies), ENERGY_WIDTH)]
+    penalty_scale = np.r_[np.full(len(rates), RATE_WIDTH),
+                          np.full(len(energies), ENERGY_PENALTY_WIDTH)]
     residual_count = int(train.sum()) * len(data.EX_T) * len(GROUPS)
 
     def penalized(changes):
@@ -49,7 +54,7 @@ def fit_model(train):
             errors = np.full(residual_count, 1e3)
 
         # Регуляризация: умеренный штраф за поправки.
-        penalty = np.sqrt(residual_count * REGULARIZATION / len(changes)) * changes / upper
+        penalty = np.sqrt(residual_count * REGULARIZATION / len(changes)) * changes / penalty_scale
         return np.r_[errors, penalty]
 
     def loss(changes):
